@@ -1,0 +1,10 @@
+*.exe
+*.log
+*.zip
+*.pem
+*.key
+.env
+.env.*
+__pycache__/
+.DS_Store
+Thumbs.db
