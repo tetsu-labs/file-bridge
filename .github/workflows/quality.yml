@@ -1,0 +1,63 @@
+name: File Bridge quality gate
+on:
+  workflow_dispatch:
+  push:
+    paths: ['source/**', '.github/workflows/quality.yml', 'licenses/**', '*.ps1', '*.cmd']
+  pull_request:
+    paths: ['source/**', '.github/workflows/quality.yml', 'licenses/**', '*.ps1', '*.cmd']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GOTOOLCHAIN: local
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Require imported source
+        run: test -f source/go.mod && test -f source/release_gate.py
+      - uses: actions/setup-go@v6
+        with:
+          go-version: stable
+          check-latest: true
+          cache: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Regression tests and cross-build
+        working-directory: source
+        run: |
+          set -eu
+          go version
+          python3 -m unittest test_release_gate.py
+          go test -count=1 -race ./...
+          for script in test*.js; do node "$script"; done
+          CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags='-s -w' -o ../iPhoneFileBridge.exe .
+      - name: Vulnerability gate
+        working-directory: source
+        run: |
+          set -eu
+          go install golang.org/x/vuln/cmd/govulncheck@latest
+          export PATH="$(go env GOPATH)/bin:$PATH"
+          python3 release_gate.py ../iPhoneFileBridge.exe
+      - name: Collect candidate and build-specific notices
+        run: |
+          set -eu
+          mkdir -p candidate/licenses
+          cp iPhoneFileBridge.exe README.md *.cmd *.ps1 candidate/
+          cp "$(go env GOROOT)/LICENSE" candidate/licenses/Go-LICENSE.txt
+          cp "$(go env GOROOT)/PATENTS" candidate/licenses/Go-PATENTS.txt
+          (cd source && CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go list -deps .) > candidate/licenses/GO-WINDOWS-PACKAGES.txt
+          python3 source/ci_notices.py candidate/licenses/GO-WINDOWS-PACKAGES.txt candidate/licenses "$(go env GOROOT)"
+          go version -m iPhoneFileBridge.exe > candidate/BUILD-INFO.txt
+          (cd candidate && sha256sum iPhoneFileBridge.exe > SHA256SUMS.txt)
+          printf '%s\n' 'CI candidate only. Manual Windows/iOS and licensing checks required before distribution.' > candidate/NOT-RELEASED.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: file-bridge-windows-amd64-candidate
+          path: candidate/
+          if-no-files-found: error
+          retention-days: 7
