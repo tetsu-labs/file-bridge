@@ -1,0 +1,5 @@
+# RC24 audit checkpoint — NOT approved for public release
+2026-12-13. Base RC23d; production executable and Go application sources unchanged.
+Binary metadata and local toolchain: Go 1.23.2; later releases contain security fixes. Applicability not established. Attempted Go 1.27.5 download failed (DNS/network restriction); govulncheck unavailable.
+Go module inventory contains application only; Windows dependencies include Go vendored x/crypto, x/net, x/sys, x/text. Local archive includes Go LICENSE/PATENTS and corresponding vendored licenses, installer license-copy change, Python release gate. Gate checks dated minimum Go 1.27.5, matching executable/toolchain versions, go test, go vet, source and binary govulncheck. Baseline must be refreshed before release. Nine version cases passed; current EXE correctly rejected; Go unit suite and ZIP integrity passed. Existing EXE unchanged. Windows installer not tested. Source provenance audit, patched rebuild, vulnerability scan, 10 GiB, 72h, physical ENOSPC, Windows/iPhone and complete GitHub source import pending.
+References: https://go.dev/doc/devel/release ; https://go.dev/doc/security/ ; https://go.dev/dl/
