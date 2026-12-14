@@ -17,9 +17,10 @@ import (
 const trashDir = ".ifb-trash"
 
 type trashItem struct {
-	ID      string    `json:"id"`
-	Path    string    `json:"path"`
-	Deleted time.Time `json:"deleted"`
+	ID        string    `json:"id"`
+	Path      string    `json:"path"`
+	Deleted   time.Time `json:"deleted"`
+	Integrity string    `json:"integrity,omitempty"`
 }
 
 func trashBase(root string, create bool) (string, error) {
@@ -62,12 +63,9 @@ func trashPut(root, p string) error {
 	if e != nil {
 		return e
 	}
-	if st.IsDir() {
-		if e := walkDirectory(context.Background(), p, func(string, os.FileInfo) error { return nil }); e != nil {
-			return e
-		}
-	} else if !st.Mode().IsRegular() {
-		return errors.New("unsupported file")
+	digest, e := trashDigest(context.Background(), p)
+	if e != nil {
+		return e
 	}
 	rel, e := filepath.Rel(root, p)
 	if e != nil || !validTrashPath(filepath.ToSlash(rel)) || !within(root, p) {
@@ -86,7 +84,7 @@ func trashPut(root, p string) error {
 	if e = os.Mkdir(dir, 0700); e != nil {
 		return e
 	}
-	m := trashItem{id, filepath.ToSlash(rel), time.Now()}
+	m := trashItem{ID: id, Path: filepath.ToSlash(rel), Deleted: time.Now(), Integrity: digest}
 	data, _ := json.Marshal(m)
 	f, e := os.OpenFile(filepath.Join(dir, "meta.json"), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
 	if e == nil {
@@ -278,7 +276,7 @@ func (a *app) trashAPI(w http.ResponseWriter, r *http.Request) {
 	}
 	dir := filepath.Join(base, in.ID)
 	src := filepath.Join(dir, "data")
-	if _, e = validateTrashData(r.Context(), src); e != nil {
+	if _, e = verifyTrashIntegrity(r.Context(), src, m); e != nil {
 		fail(w, 409, "ごみ箱のデータが変更されたか、安全に復元できません")
 		return
 	}
