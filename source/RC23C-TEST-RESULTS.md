@@ -1,0 +1,6 @@
+# RC23c — persistent transfer guard
+Base RC23b. Before mutation of a resumed upload, create an exclusive empty guard file and sync it; sync parent directory on Unix. Reject status, chunk and finish while guard exists, even if staged bytes match expected SHA-256. Explicit discard removes stage before guard. Successful write or confirmed rollback clears guard. Uncertain rollback retains guard whether quarantine succeeds or fails. No new dependencies.
+
+Verified Linux amd64: TestRC23cGuardBlocksAcrossRestart (new app instances, pre-created crash-state fixture), TestRC23cGuardExclusive, RC23b five injected write faults, share resume; full Go suite with IFB_SMALL_FS=/dev/shm; go vet; ten JavaScript tests; Linux and Windows amd64 builds. 404 MiB with 100 incomplete requests and process restarts: upload+verify 6.406s, download 0.462s; source/disk/download SHA-256 identical.
+
+10 GiB test hit execution timeout after 200 seconds; not passed. Actual kill during disk write, Windows power loss, Windows/iOS runtime, race detector, physical ENOSPC, 72h, browser discard UX remain unverified. On Windows parent directory sync is not performed. Marker can conservatively require full retransmission after a crash. Quarantined data retained for manual review. External filesystem modification is outside guarantee. Full source GitHub import remains pending.

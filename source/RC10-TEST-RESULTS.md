@@ -1,0 +1,6 @@
+# RC10 verification
+- Added local-only no-overwrite file move and Windows directory move/rename. Windows MoveFileExW flags=0 deliberately disallows copy-and-delete fallback across volumes. Linux test fallback is regular-file hardlink/unlink only; directory moves are refused.
+- Existing source/destination, self/descendant targets, changed source attributes, configured storage roots and their ancestors, and read-only shares are protected. External process races remain possible.
+- Tests actually executed: Go unit tests including TestRC10LocalMove, go vet, race detector, six JavaScript regression scripts, inline script syntax checks for both languages, HTTP integration and language tests. All passed. Windows amd64 executable and test binary cross-compiled successfully; Windows directory operations were NOT executed.
+- Local row actions and incoming selected shared/transfer-file actions support move, using explicit confirmation. Local delete/restore, unified bulk selection, preview, saved pane locations, cross-volume local move and actual Windows/iPhone/browser UI testing remain unfinished. Existing shared-folder trash/move behavior is unchanged.
+- Logs: rc10-go.log, rc10-race.log, rc10-js.log, rc10-http.log, rc10-language.log.

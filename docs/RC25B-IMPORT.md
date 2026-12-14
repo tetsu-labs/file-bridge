@@ -1,4 +1,0 @@
-# RC25b source import
-Prepared a source-only import package containing 191 manifest-verified files and a Python/Git importer with Windows launcher. Local bare Git repository integration test passed: preview leaves remote head unchanged; full import preserves original history and README; imported bytes match the manifest; repeated import is a no-op. Existing workflow is not overwritten. No force push.
-
-Actual GitHub Git transport failed in the development container (DNS resolution). Full source has not been uploaded. On Windows with Git and Python 3 installed, extract the RC25b import ZIP, launch Import-GitHub.cmd, inspect the diff, confirm Y and use Git's normal authentication. Then inspect https://github.com/tetsu-labs/file-bridge/actions. The actual Windows launcher, remote import, latest Go build, vulnerability gate and runtime tests are still unverified.

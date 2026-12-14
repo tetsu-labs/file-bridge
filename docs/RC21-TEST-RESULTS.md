@@ -1,4 +1,0 @@
-# RC21 UI/UX quality improvement
-Base RC20. Both embedded language pages updated: clear active-pane selection, display full destination context and non-writable destination, preserve scroll on same-location redraw, larger mobile touch targets, 16px mobile input fonts, reduced-motion support, dialog bounds, transfer overlay spacing and corrected stale RC14 header. No backend/auth changes or new dependencies.
-
-Linux: go test ./..., go test -race ./..., go vet ./..., eight existing JS scripts, new bilingual controls test, inline JS syntax checks, Windows amd64 cross-build and ZIP integrity passed. Chromium Playwright test blocked by ERR_BLOCKED_BY_ADMINISTRATOR on localhost; actual layout/touch and Windows/iPhone tests remain unverified. Scroll restoration not separately tested. Full source import remains pending.
