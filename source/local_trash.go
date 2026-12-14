@@ -60,12 +60,9 @@ func (a *app) localTrashPut(ctx context.Context, root, src string, before os.Fil
 	if !within(root, src) || filepath.Clean(root) == filepath.Clean(src) || configOverlap(a.cfg, src) || a.localMoveProtected(src) || insideLocalTrash(src) {
 		return errors.New("protected source")
 	}
-	if before.IsDir() {
-		if e := walkDirectory(ctx, src, func(string, os.FileInfo) error { return nil }); e != nil {
-			return e
-		}
-	} else if !before.Mode().IsRegular() {
-		return errors.New("unsupported file")
+	digest, e := trashDigest(ctx, src)
+	if e != nil {
+		return e
 	}
 	rel, e := filepath.Rel(root, src)
 	if e != nil || !validTrashPath(filepath.ToSlash(rel)) {
@@ -93,7 +90,7 @@ func (a *app) localTrashPut(ctx context.Context, root, src string, before os.Fil
 			os.Remove(dir)
 		}
 	}()
-	meta := trashItem{ID: id, Path: filepath.ToSlash(rel), Deleted: time.Now()}
+	meta := trashItem{ID: id, Path: filepath.ToSlash(rel), Deleted: time.Now(), Integrity: digest}
 	raw, e := json.Marshal(meta)
 	if e != nil {
 		return e
@@ -232,9 +229,9 @@ func (a *app) localTrash(w http.ResponseWriter, r *http.Request, drives []storag
 		}
 		dir := filepath.Join(base, m.ID)
 		src := filepath.Join(dir, "data")
-		st, e := os.Lstat(src)
-		if e != nil || (!st.IsDir() && !st.Mode().IsRegular()) {
-			fail(w, 409, "unsupported trash item")
+		st, e := verifyTrashIntegrity(r.Context(), src, m)
+		if e != nil {
+			fail(w, 409, "trash data cannot be safely restored")
 			return
 		}
 		if e = localMoveChecked(r.Context(), a.rootPath(), "local-trash-restore", src, dst, st, func() error { return finishTrashRestore(src, dst, dir) }); e != nil {

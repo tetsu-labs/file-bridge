@@ -12,7 +12,7 @@ def snapshot(root):
         if p.is_symlink(): raise ValueError('Symlink refused: '+str(p))
         if p.is_dir(): continue
         n = p.relative_to(root).as_posix()
-        if not p.is_file() or not (n in REQUIRED | OPTIONAL or re.fullmatch(r'licenses/Go-[A-Za-z0-9-]+\.txt',n)):
+        if not p.is_file() or not (n in REQUIRED | OPTIONAL or re.fullmatch(r'licenses/Go-[A-Za-z0-9][A-Za-z0-9.-]*-(?:LICENSE|COPYING|NOTICE|PATENTS)\.txt',n)):
             raise ValueError('Unexpected candidate file: '+n)
         files[n] = p.read_bytes()
     if REQUIRED - files.keys(): raise ValueError('Missing: '+', '.join(sorted(REQUIRED-files.keys())))
