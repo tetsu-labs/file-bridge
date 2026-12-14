@@ -8,7 +8,7 @@ Apply the registered share policy after resolving any writable local location. R
 
 ## Review and tests
 
-Reviewed dispatch/guard/login, session expiry and role gates, administrator endpoints, shared/local filesystem selection and resolve, read-only share mutations, and existing root protection. Added three top-level tests with 32 subcases covering four write-policy routes; expired/pending/missing/unknown roles; local/LAN cookie separation; Host, Origin, cross-site fetch and CSRF marker checks; read access; traversal, internal names, Windows reserved filename spellings and a real Linux symlink fixture. Positive copying-out verifies destination bytes and retention of the original. These are bounded regressions, not proof that all vulnerabilities are absent.
+Reviewed dispatch/guard/login, session expiry and role gates, administrator endpoints, shared/local filesystem selection and resolve, read-only share mutations, and existing root protection. Added three top-level tests with 31 subcases covering four write-policy routes; expired/pending/missing/unknown roles; local/LAN cookie separation; Host, Origin, cross-site fetch and CSRF marker checks; read access; traversal, internal names, Windows reserved filename spellings and a real Linux symlink fixture. Positive copying-out verifies destination bytes and retention of the original. These are bounded regressions, not proof that all vulnerabilities are absent.
 
 Validation on Linux amd64, official checksum-verified Go 1.27.5, Node 24.22.3, Python 3.12.14:
 
