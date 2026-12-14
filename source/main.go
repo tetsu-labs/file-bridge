@@ -26,6 +26,7 @@ import (
 	"sync/atomic"
 	"time"
 	"unicode"
+	"unicode/utf8"
 )
 
 //go:embed index.html index_en.html
@@ -401,6 +402,9 @@ func (a *app) login(w http.ResponseWriter, r *http.Request) {
 	reply(w, 200, map[string]bool{"ok": true})
 }
 func validName(s string) bool {
+	if !utf8.ValidString(s) {
+		return false
+	}
 	if strings.EqualFold(s, trashDir) || s == "" || s == "." || s == ".." || strings.HasSuffix(s, ".") || strings.HasSuffix(s, " ") || strings.HasPrefix(strings.ToLower(s), ".ifb-upload-") || len(s) > 240 {
 		return false
 	}
