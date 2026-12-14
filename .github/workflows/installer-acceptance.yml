@@ -1,0 +1,50 @@
+name: File Bridge installer acceptance
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'Install.ps1'
+      - 'source/test_installer_acceptance.ps1'
+      - '.github/workflows/installer-acceptance.yml'
+permissions:
+  contents: read
+jobs:
+  installer:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      GOTOOLCHAIN: local
+      CGO_ENABLED: '0'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version: stable
+          check-latest: true
+          cache: false
+      - name: Build and prepare disposable installer fixture
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $candidate = Join-Path $env:RUNNER_TEMP 'ifb-installer-candidate'
+          New-Item -ItemType Directory -Path $candidate | Out-Null
+          Push-Location source
+          try {
+            go build -trimpath -o (Join-Path $candidate 'iPhoneFileBridge.exe') .
+            if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
+          } finally { Pop-Location }
+          Copy-Item Install.ps1,Tray.ps1,README.md -Destination $candidate
+          $hash = (Get-FileHash -LiteralPath (Join-Path $candidate 'iPhoneFileBridge.exe')).Hash
+          [IO.File]::WriteAllText((Join-Path $candidate 'SHA256SUMS.txt'), ($hash + '  iPhoneFileBridge.exe'))
+          $licenses = Join-Path $candidate 'licenses'
+          New-Item -ItemType Directory -Path $licenses | Out-Null
+          $goRoot = go env GOROOT
+          Copy-Item (Join-Path $goRoot 'LICENSE') (Join-Path $licenses 'Go-LICENSE.txt')
+          Copy-Item (Join-Path $goRoot 'PATENTS') (Join-Path $licenses 'Go-PATENTS.txt')
+      - name: Native Windows installer lifecycle
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & .\source\test_installer_acceptance.ps1 -Candidate (Join-Path $env:RUNNER_TEMP 'ifb-installer-candidate')
