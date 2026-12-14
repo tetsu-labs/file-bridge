@@ -10,7 +10,14 @@ def main():
         p=subprocess.Popen([sys.argv[1],'-port','0','-dir',str(root),'-no-browser'],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,env=env)
         try:
             lines=[p.stdout.readline() for _ in range(4)]
-            port=int(re.search(r'127\.0\.0\.1:(\d+)',lines[1])[1]); code=lines[2].split(': ')[1].strip(); cookie=''
+            port=int(re.search(r'127\.0\.0\.1:(\d+)',lines[1])[1]); cookie=''
+            # Localhost requires the separate administrator recovery code (RC20+).
+            for line in p.stdout:
+                if line.startswith('Windows-only recovery code (localhost): '):
+                    code=line.split(': ',1)[1].strip()
+                    break
+            else:
+                raise RuntimeError('Server exited before reporting localhost recovery code')
             def req(method, path, body=None, expected=200, extra=None):
                 nonlocal cookie
                 h={'X-IFB-Request':'1'} if method=='POST' else {}

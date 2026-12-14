@@ -8,7 +8,38 @@ on:
 permissions:
   contents: read
 jobs:
+  windows-native:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      GOTOOLCHAIN: local
+      CGO_ENABLED: '0'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version: stable
+          check-latest: true
+          cache: false
+      - name: Native Windows Go regression
+        working-directory: source
+        run: go test -count=1 -timeout=5m ./...
+      - name: Native Windows static analysis
+        working-directory: source
+        run: go vet ./...
+      - name: Parse installer and tray PowerShell scripts
+        shell: powershell
+        run: |
+          foreach ($name in @('Install.ps1', 'Tray.ps1')) {
+            $tokens = $null
+            $errors = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PWD $name), [ref]$tokens, [ref]$errors)
+            if ($errors.Count -gt 0) { $errors | Out-String | Write-Error; exit 1 }
+          }
   verify:
+    needs: windows-native
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -32,7 +63,7 @@ jobs:
         run: |
           set -eu
           go version
-          python3 -m unittest test_release_gate.py
+          python3 -B -m unittest test_release_gate.py test_package_release.py
           go test -count=1 -race ./...
           for script in test*.js; do node "$script"; done
           CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags='-s -w' -o ../iPhoneFileBridge.exe .
@@ -43,11 +74,12 @@ jobs:
           go install golang.org/x/vuln/cmd/govulncheck@latest
           export PATH="$(go env GOPATH)/bin:$PATH"
           python3 release_gate.py ../iPhoneFileBridge.exe
+          CGO_ENABLED=0 GOOS=windows GOARCH=amd64 govulncheck ./...
       - name: Collect candidate and build-specific notices
         run: |
           set -eu
           mkdir -p candidate/licenses
-          cp iPhoneFileBridge.exe README.md *.cmd *.ps1 candidate/
+          cp iPhoneFileBridge.exe README.md Install.cmd Install.ps1 Uninstall.cmd Tray.ps1 Start-Tray.cmd LocalSend-Discover.cmd LocalSend-Receive.cmd LocalSend-Send.cmd INSTALL-RC27.md candidate/
           cp "$(go env GOROOT)/LICENSE" candidate/licenses/Go-LICENSE.txt
           cp "$(go env GOROOT)/PATENTS" candidate/licenses/Go-PATENTS.txt
           (cd source && CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go list -deps .) > candidate/licenses/GO-WINDOWS-PACKAGES.txt
@@ -55,6 +87,7 @@ jobs:
           go version -m iPhoneFileBridge.exe > candidate/BUILD-INFO.txt
           (cd candidate && sha256sum iPhoneFileBridge.exe > SHA256SUMS.txt)
           printf '%s\n' 'CI candidate only. Manual Windows/iOS and licensing checks required before distribution.' > candidate/NOT-RELEASED.txt
+          python3 source/package_release.py candidate > "$RUNNER_TEMP/file-bridge-approval-template.json"
       - uses: actions/upload-artifact@v4
         with:
           name: file-bridge-windows-amd64-candidate

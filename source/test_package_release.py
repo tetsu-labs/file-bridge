@@ -18,6 +18,16 @@ class PackageTests(unittest.TestCase):
     def test_extra(self):
         (self.root/'secret.txt').write_text('private')
         with self.assertRaises(ValueError): snapshot(self.root)
+    def test_vendored_license_names(self):
+        for kind in ('LICENSE', 'COPYING', 'NOTICE', 'PATENTS'):
+            name = 'licenses/Go-golang.org-x-crypto-' + kind + '.txt'
+            (self.root / name).write_text('notice fixture')
+            self.assertIn(name, snapshot(self.root))
+        (self.root / 'licenses/Go-golang.org-x-crypto-secret.txt').write_text('private')
+        with self.assertRaises(ValueError): snapshot(self.root)
+    def test_importer_excluded(self):
+        (self.root / 'Import-GitHub.cmd').write_text('development only')
+        with self.assertRaises(ValueError): snapshot(self.root)
     def test_missing(self):
         (self.root/'README.md').unlink()
         with self.assertRaises(ValueError): snapshot(self.root)
