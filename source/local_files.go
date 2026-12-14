@@ -40,6 +40,15 @@ func (a *app) localResolve(l localLocation, drives []storageDrive, writable bool
 	if e != nil {
 		return "", e
 	}
+	// A drive selector can reach the same directory as a registered share.
+	// Enforce read-only policy on the resolved path, regardless of the selector.
+	if writable {
+		for _, s := range a.shares {
+			if s.ReadOnly && within(s.Root, p) {
+				return "", errors.New("read-only share")
+			}
+		}
+	}
 	if a.cfg != "" && within(filepath.Dir(a.cfg), p) {
 		return "", errors.New("protected folder")
 	}
