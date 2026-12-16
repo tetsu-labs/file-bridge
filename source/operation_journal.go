@@ -104,6 +104,10 @@ func observeOperationPath(p string) (string, os.FileInfo) {
 	if e != nil || filepath.Clean(real) != parent {
 		return "unknown", nil
 	}
+	parentInfo, e := os.Stat(parent)
+	if e != nil || !parentInfo.IsDir() {
+		return "unknown", nil
+	}
 	st, e := os.Lstat(p)
 	if os.IsNotExist(e) {
 		return "missing", nil
@@ -224,7 +228,7 @@ func inspectOperations(ctx context.Context, root string) ([]operationObservation
 					raw, re := io.ReadAll(io.LimitReader(r, 64<<10+1))
 					r.Close()
 					var in operationIntent
-					if re == nil && len(raw) <= 64<<10 && json.Unmarshal(raw, &in) == nil && in.Kind != "" && !in.Started.IsZero() && operationPathOK(in.Source) && operationPathOK(in.Destination) && in.Source != in.Destination {
+					if re == nil && len(raw) <= 64<<10 && unchanged(p, st) && decodeOperationIntent(raw, &in) {
 						o.Intent = &in
 						o.State = operationState(in)
 					}
@@ -234,4 +238,22 @@ func inspectOperations(ctx context.Context, root string) ([]operationObservation
 		out = append(out, o)
 	}
 	return out, true
+}
+
+// A truncated but syntactically valid record must not acquire zero-value
+// attributes and appear to describe a legitimate operation.
+func decodeOperationIntent(raw []byte, in *operationIntent) bool {
+	var fields map[string]json.RawMessage
+	if json.Unmarshal(raw, &fields) != nil {
+		return false
+	}
+	for _, key := range []string{"kind", "source", "destination", "started", "size", "modified", "directory"} {
+		value, ok := fields[key]
+		if !ok || string(value) == "null" {
+			return false
+		}
+	}
+	return json.Unmarshal(raw, in) == nil && in.Kind != "" &&
+		!in.Started.IsZero() && !in.Modified.IsZero() && in.Size >= 0 &&
+		operationPathOK(in.Source) && operationPathOK(in.Destination) && in.Source != in.Destination
 }
