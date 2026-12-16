@@ -3,6 +3,7 @@ on:
   workflow_dispatch:
   pull_request:
     paths:
+      - 'RC40-ACCEPTANCE.md'
       - '.github/workflows/large-transfer.yml'
       - 'source/test_rc23_transfer.py'
 permissions:
