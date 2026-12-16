@@ -121,6 +121,7 @@ func TestRC34LegacyTrash(t *testing.T) {
 	}
 	rc30Read(t, data, "legacy")
 	m.Integrity = ""
+	m.Version = 0 // Simulate metadata actually written before RC34.
 	raw, err = json.Marshal(m)
 	if err != nil {
 		t.Fatal(err)

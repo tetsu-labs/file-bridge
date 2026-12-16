@@ -21,6 +21,7 @@ type trashItem struct {
 	Path      string    `json:"path"`
 	Deleted   time.Time `json:"deleted"`
 	Integrity string    `json:"integrity,omitempty"`
+	Version   int       `json:"version,omitempty"`
 }
 
 func trashBase(root string, create bool) (string, error) {
@@ -84,7 +85,7 @@ func trashPut(root, p string) error {
 	if e = os.Mkdir(dir, 0700); e != nil {
 		return e
 	}
-	m := trashItem{ID: id, Path: filepath.ToSlash(rel), Deleted: time.Now(), Integrity: digest}
+	m := trashItem{ID: id, Path: filepath.ToSlash(rel), Deleted: time.Now(), Integrity: digest, Version: 1}
 	data, _ := json.Marshal(m)
 	f, e := os.OpenFile(filepath.Join(dir, "meta.json"), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
 	if e == nil {
@@ -142,13 +143,29 @@ func trashRead(base, id string) (trashItem, error) {
 	if e != nil || !st.Mode().IsRegular() || st.Size() > 64<<10 {
 		return m, errors.New("invalid metadata file")
 	}
-	data, e := os.ReadFile(metaPath)
+	f, e := openRegularDownload(metaPath)
 	if e != nil {
 		return m, e
+	}
+	defer f.Close()
+	data, e := io.ReadAll(io.LimitReader(f, (64<<10)+1))
+	if e != nil || len(data) > 64<<10 || !unchanged(metaPath, st) {
+		return m, errors.New("metadata unreadable or changed")
+	}
+	var fields map[string]json.RawMessage
+	if e = json.Unmarshal(data, &fields); e != nil || fields == nil {
+		return m, errors.New("invalid metadata")
 	}
 	e = json.Unmarshal(data, &m)
 	if e != nil || m.ID != id || !validTrashPath(m.Path) {
 		return m, errors.New("invalid metadata")
+	}
+	// Versioned items cannot silently lose their integrity check. Old
+	// unversioned metadata without a digest remains readable for compatibility.
+	_, hasVersion := fields["version"]
+	_, hasIntegrity := fields["integrity"]
+	if (hasVersion && m.Version != 1) || ((hasVersion || hasIntegrity) && m.Integrity == "") {
+		return m, errors.New("invalid integrity metadata")
 	}
 	return m, nil
 }
