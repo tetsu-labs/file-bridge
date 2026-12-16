@@ -44,15 +44,29 @@ def build(root, approval, output):
     # Keep original CI warning in provenance; do not silently rewrite it.
     files['RELEASE-APPROVAL.json']=(json.dumps(approval,indent=2,ensure_ascii=False)+'\n').encode()
     files['RELEASE-SHA256.json']=(json.dumps(manifest(files),indent=2)+'\n').encode()
+    # Fixed ZIP metadata makes repeated packaging of the same approved
+    # snapshot reproducible with the same Python/zlib toolchain.
     with output.open('xb') as f:
         try:
             with zipfile.ZipFile(f,'w',zipfile.ZIP_DEFLATED) as z:
-                for n,b in sorted(files.items()): z.writestr(n,b)
-        except Exception:
-            f.close(); output.unlink(); raise
-    with zipfile.ZipFile(output) as z:
-        if z.testzip() or any(z.read(n)!=b for n,b in files.items()): output.unlink(); raise ValueError('ZIP integrity error')
-    return sha(output.read_bytes())
+                for n,b in sorted(files.items()):
+                    entry = zipfile.ZipInfo(n, (1980, 1, 1, 0, 0, 0))
+                    entry.create_system = 3
+                    entry.external_attr = 0o100644 << 16
+                    z.writestr(entry, b, compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
+            f.flush()
+        except BaseException:
+            f.close()
+            output.unlink()
+            raise
+    try:
+        with zipfile.ZipFile(output) as z:
+            if z.namelist() != sorted(files) or z.testzip() or any(z.read(n)!=b for n,b in files.items()):
+                raise ValueError('ZIP integrity error')
+        return sha(output.read_bytes())
+    except BaseException:
+        output.unlink()
+        raise
 
 def main():
     p=argparse.ArgumentParser(description=__doc__); p.add_argument('candidate',type=pathlib.Path); p.add_argument('--approval',type=pathlib.Path); p.add_argument('--output',type=pathlib.Path); args=p.parse_args()

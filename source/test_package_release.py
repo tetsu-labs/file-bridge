@@ -46,4 +46,22 @@ class PackageTests(unittest.TestCase):
         h=build(self.root,self.a,self.out); self.assertEqual(h,sha(self.out.read_bytes()))
         with zipfile.ZipFile(self.out) as z: self.assertIsNone(z.testzip()); self.assertIn('RELEASE-APPROVAL.json',z.namelist())
         with self.assertRaises(FileExistsError): build(self.root,self.a,self.out)
+    @patch('package_release.subprocess.check_output',return_value='fixture: go1.27.5\n\tbuild\tGOOS=windows\n\tbuild\tGOARCH=amd64\n')
+    def test_reproducible_zip(self,_):
+        other=self.out.with_name('second.zip')
+        self.assertEqual(build(self.root,self.a,self.out),build(self.root,self.a,other))
+        self.assertEqual(self.out.read_bytes(),other.read_bytes())
+        with zipfile.ZipFile(self.out) as z:
+            self.assertEqual(z.namelist(), sorted(z.namelist()))
+            self.assertTrue(all(i.date_time==(1980,1,1,0,0,0) for i in z.infolist()))
+    @patch('package_release.subprocess.check_output',return_value='fixture: go1.27.5\n\tbuild\tGOOS=windows\n\tbuild\tGOARCH=amd64\n')
+    def test_failed_verification_removes_output(self,_):
+        with patch.object(zipfile.ZipFile,'testzip',side_effect=OSError('verification failed')):
+            with self.assertRaises(OSError): build(self.root,self.a,self.out)
+        self.assertFalse(self.out.exists())
+    @patch('package_release.subprocess.check_output',return_value='fixture: go1.27.5\n\tbuild\tGOOS=windows\n\tbuild\tGOARCH=amd64\n')
+    def test_existing_output_retained(self,_):
+        self.out.write_bytes(b'keep')
+        with self.assertRaises(FileExistsError): build(self.root,self.a,self.out)
+        self.assertEqual(self.out.read_bytes(),b'keep')
 if __name__=='__main__': unittest.main()
