@@ -70,8 +70,8 @@ func (a *app) sharesAPI(w http.ResponseWriter, r *http.Request) {
 			next[s.Name] = s
 		}
 		if a.cfg != "" {
-			b, _ := json.Marshal(next)
-			if os.WriteFile(a.cfg+".shares.json", b, 0600) != nil {
+			b, err := json.Marshal(next)
+			if err != nil || len(b) > 4<<20 || writeShareConfig(a.cfg+".shares.json", b) != nil {
 				fail(w, 500, "設定保存失敗")
 				return
 			}
@@ -308,4 +308,36 @@ func (a *app) sharesAPI(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	fail(w, 400, "操作不可")
+}
+
+// Stage configuration in the same directory before replacing it. A failed
+// write must not truncate the previous read-only policy or follow a symlink.
+func writeShareConfig(path string, data []byte) error {
+	if st, err := os.Lstat(path); err == nil {
+		if !st.Mode().IsRegular() {
+			return fmt.Errorf("unsafe share configuration")
+		}
+	} else if !os.IsNotExist(err) {
+		return err
+	}
+	f, err := os.CreateTemp(filepath.Dir(path), ".ifb-share-config-*")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(f.Name())
+	n, err := f.Write(data)
+	if err == nil && n != len(data) {
+		err = io.ErrShortWrite
+	}
+	if err == nil {
+		err = f.Sync()
+	}
+	closeErr := f.Close()
+	if err != nil {
+		return err
+	}
+	if closeErr != nil {
+		return closeErr
+	}
+	return os.Rename(f.Name(), path)
 }

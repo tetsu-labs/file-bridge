@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -76,8 +77,24 @@ func (a *app) validateSharedRoot(root string) error {
 func (a *app) loadValidatedShares() error {
 	next := map[string]share{}
 	if a.cfg != "" {
-		b, err := os.ReadFile(a.cfg + ".shares.json")
+		path := a.cfg + ".shares.json"
+		st, err := os.Lstat(path)
 		if err == nil {
+			// Do not follow symlinks, open special files, or read unbounded
+			// configuration data before enforcing saved access policies.
+			const maxShareConfig = 4 << 20
+			if !st.Mode().IsRegular() || st.Size() > maxShareConfig {
+				return errors.New("unsafe saved share configuration")
+			}
+			f, err := openRegularDownload(path)
+			if err != nil {
+				return err
+			}
+			b, readErr := io.ReadAll(io.LimitReader(f, maxShareConfig+1))
+			closeErr := f.Close()
+			if readErr != nil || closeErr != nil || len(b) > maxShareConfig || !unchanged(path, st) {
+				return errors.New("saved share configuration unreadable or changed")
+			}
 			if err = json.Unmarshal(b, &next); err != nil || next == nil {
 				return errors.New("invalid saved share JSON")
 			}
