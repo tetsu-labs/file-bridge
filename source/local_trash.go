@@ -90,7 +90,7 @@ func (a *app) localTrashPut(ctx context.Context, root, src string, before os.Fil
 			os.Remove(dir)
 		}
 	}()
-	meta := trashItem{ID: id, Path: filepath.ToSlash(rel), Deleted: time.Now(), Integrity: digest}
+	meta := trashItem{ID: id, Path: filepath.ToSlash(rel), Deleted: time.Now(), Integrity: digest, Version: 1}
 	raw, e := json.Marshal(meta)
 	if e != nil {
 		return e
