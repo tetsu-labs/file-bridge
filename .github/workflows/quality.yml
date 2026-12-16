@@ -4,7 +4,7 @@ on:
   push:
     paths: ['source/**', '.github/workflows/quality.yml', 'licenses/**', '*.ps1', '*.cmd']
   pull_request:
-    paths: ['source/**', '.github/workflows/quality.yml', 'licenses/**', '*.ps1', '*.cmd']
+    paths: ['RC40-ACCEPTANCE.md', 'source/**', '.github/workflows/quality.yml', 'licenses/**', '*.ps1', '*.cmd']
 permissions:
   contents: read
 jobs:

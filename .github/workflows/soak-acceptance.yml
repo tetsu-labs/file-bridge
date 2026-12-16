@@ -9,6 +9,7 @@ on:
         default: '600'
   pull_request:
     paths:
+      - 'RC40-ACCEPTANCE.md'
       - '.github/workflows/soak-acceptance.yml'
       - 'source/test_rc2_soak.py'
 permissions:
