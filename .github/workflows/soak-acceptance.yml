@@ -1,0 +1,49 @@
+name: File Bridge soak acceptance
+on:
+  workflow_dispatch:
+    inputs:
+      duration:
+        description: 'Duration in seconds (bounded hosted-runner test)'
+        type: choice
+        options: ['600', '3600', '10800']
+        default: '600'
+  pull_request:
+    paths:
+      - '.github/workflows/soak-acceptance.yml'
+      - 'source/test_rc2_soak.py'
+permissions:
+  contents: read
+jobs:
+  linux-soak:
+    runs-on: ubuntu-latest
+    timeout-minutes: 210
+    env:
+      GOTOOLCHAIN: local
+      CGO_ENABLED: '0'
+      SOAK_SECONDS: ${{ inputs.duration || '600' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version: stable
+          check-latest: true
+          cache: false
+      - name: Build native executable
+        working-directory: source
+        run: go build -trimpath -o "$RUNNER_TEMP/ifb-soak" .
+      - name: Bounded read-only HTTP soak
+        working-directory: source
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "$SOAK_SECONDS" in 600|3600|10800) ;; *) exit 2 ;; esac
+          python3 -u test_rc2_soak.py "$RUNNER_TEMP/ifb-soak" --seconds "$SOAK_SECONDS" --idle 10 | tee "$RUNNER_TEMP/ifb-soak-results.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ifb-linux-soak-results
+          path: ${{ runner.temp }}/ifb-soak-results.txt
+          if-no-files-found: warn
+          retention-days: 7

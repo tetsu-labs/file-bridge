@@ -1,0 +1,4 @@
+# RC21 UI/UX quality improvement
+Base: RC20. Both Japanese and English embedded pages updated. Added active-pane clear selection, full destination context and non-writable destination indication, same-location scroll restoration on redraw, larger touch targets, mobile 16px search/input fonts, reduced-motion support, dialog bounds and transfer overlay spacing. Corrected stale RC14 header label. No backend/auth changes, external code or dependencies.
+
+Executed on Linux: go test ./..., go test -race ./..., go vet ./..., 8 existing JS scripts, new test_rc21_controls.js (both languages), inline JavaScript syntax checks and Windows amd64 cross-build passed. Playwright Chromium test_rc21_ui.py attempted but navigation to localhost was blocked (ERR_BLOCKED_BY_ADMINISTRATOR); real visual/layout and touch testing not established. Scroll restoration not separately tested. Windows/iPhone runtime not tested. Full GitHub source import remains pending.

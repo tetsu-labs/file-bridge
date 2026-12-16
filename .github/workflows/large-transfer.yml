@@ -1,0 +1,46 @@
+name: File Bridge large transfer acceptance
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/large-transfer.yml'
+      - 'source/test_rc23_transfer.py'
+permissions:
+  contents: read
+jobs:
+  large-transfer:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env:
+      GOTOOLCHAIN: local
+      CGO_ENABLED: '0'
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version: stable
+          check-latest: true
+          cache: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check isolated temporary storage capacity
+        run: python -c "import shutil,tempfile; p=tempfile.gettempdir(); f=shutil.disk_usage(p).free; print('Free bytes:',f); assert f >= 12*1024**3, 'Insufficient free space for disposable 10 GiB test'"
+      - name: Build native executable
+        working-directory: source
+        run: go build -trimpath -o ifb-acceptance.exe .
+      - name: Smoke test and 10 GiB integrity
+        working-directory: source
+        run: |
+          python -u test_rc23_transfer.py ifb-acceptance.exe --mib 16 --restarts 1
+          python -u test_rc23_transfer.py ifb-acceptance.exe --mib 10240 --restarts 0
+      - name: Interrupted transfers
+        working-directory: source
+        run: python -u test_rc23_transfer.py ifb-acceptance.exe --mib 404 --restarts 100

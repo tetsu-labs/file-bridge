@@ -1,0 +1,11 @@
+async function send(file,dest,index,total){
+ const chunk=4*1024*1024, hash=new IFBSHA(); if(file.size>20*1024**3)throw Error('上限は20 GiBです');
+ $('current').textContent=`${index+1}/${total} · ${file.name}`;
+ for(let i=0;i<file.size;i+=chunk){if(stop)throw Error('中止しました');hash.update(new Uint8Array(await file.slice(i,i+chunk).arrayBuffer()));$('progress').value=Math.min(100,(i+chunk)/file.size*100);$('metrics').textContent='SHA-256計算中 '+Math.min(100,Math.round((i+chunk)/file.size*100))+'%';await new Promise(r=>setTimeout(r,0))}
+ const sha256=hash.hex(), base={path:dest,name:file.name,size:file.size,sha256};
+ function call(op,extra={},body=null){return new Promise((resolve,reject)=>{if(stop){reject(Error('中止しました'));return}let req=xhr=new XMLHttpRequest();req.open('POST','/api/resume?'+q({...base,op,...extra}));req.setRequestHeader('X-IFB-Request','1');req.setRequestHeader('Content-Type','application/octet-stream');req.timeout=op==='finish'?0:60000;req.onload=()=>{try{let j=JSON.parse(req.responseText);if(req.status===200)resolve(j);else{let e=Error(j.error||'転送失敗');e.status=req.status;reject(e)}}catch(e){reject(e)}};req.onerror=req.ontimeout=()=>reject(Error('接続中断'));req.onabort=()=>reject(Error('中止しました'));req.send(body)})}
+ let offset=(await call('status')).offset; if(offset&&confirm('中断データ '+size(offset)+' から再開しますか？（キャンセルで破棄して最初から）')===false){await call('discard');offset=0}
+ let start=offset,t=performance.now(), retries=0;
+ while(offset<file.size){if(stop)throw Error('中止しました');let bytes=new Uint8Array(await file.slice(offset,offset+chunk).arrayBuffer());try{offset=(await call('chunk',{offset,chunkHash:new IFBSHA().update(bytes).hex()},bytes)).offset;retries=0}catch(e){if(stop||++retries>3||e.status&&e.status!==409)throw e;await new Promise(r=>setTimeout(r,1000));offset=(await call('status')).offset}let pct=offset/file.size*100;$('progress').value=pct;$('metrics').textContent=`${pct.toFixed(1)}% · ${size(offset)} / ${size(file.size)} · ${size((offset-start)/Math.max(.001,(performance.now()-t)/1000))}/秒`}
+ $('metrics').textContent='Windows側 SHA-256検証中…';let result=await call('finish');if(result.sha256!==sha256)throw Error('整合性確認失敗');$('metrics').textContent='SHA-256一致・保存完了';return result
+}
